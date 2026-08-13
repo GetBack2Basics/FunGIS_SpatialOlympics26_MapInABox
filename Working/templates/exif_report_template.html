@@ -220,6 +220,13 @@ tbody tr:hover { background: rgba(59, 130, 246, 0.08); }
     <div class="tab-pane active" id="pane-data">
       <h2 style="color: #10b981;">Per-Image Detail &amp; Data Quality</h2>
       <p class="flag-note">Only image records with captured EXIF are shown below. The full machine-readable record for all 37 files (including the zero-byte placeholders in <code>X/</code>) remains in <code>all_teams_exif.csv</code>. Items flagged <span class="flag">⚠</span> need attention.</p>
+      <div style="display:flex; gap:.6rem; align-items:center; margin-bottom:.6rem; flex-wrap:wrap;">
+        <input id="images-filter" type="search" placeholder="Filter (team, file, camera, #, flag…)" style="flex:1; min-width:220px; background:var(--bg-secondary); color:var(--text-primary); border:1px solid var(--border-color); border-radius:.4rem; padding:.45rem .6rem; font-family:'JetBrains Mono',monospace; font-size:.82rem;">
+        <label style="font-size:.82rem; color:var(--text-secondary); display:flex; align-items:center; gap:.3rem;">
+          <input type="checkbox" id="images-flagged-only" style="accent-color:var(--accent-red);"> Flagged only
+        </label>
+        <span id="images-count" style="font-size:.78rem; color:var(--text-secondary);"></span>
+      </div>
       <div style="max-height: 520px; overflow-y: auto;">
         <table id="images-table">
           <thead>
@@ -434,32 +441,53 @@ teamsData.forEach(t => {
   teamsBody.appendChild(tr);
 });
 
-// ── Per-image detail table ─────────────────────────────────────────
+// ── Per-image detail table (filterable) ───────────────────────────
 const imagesBody = document.querySelector('#images-table tbody');
-imagesData.forEach(i => {
-  const tr = document.createElement('tr');
-  const flag = i.flag ? `<span class="flag">⚠ ${i.flag}</span>` : '';
-  const color = teamColors[i.team] || '#3b82f6';
-  const lat = i.gps_latitude ? parseFloat(i.gps_latitude).toFixed(5) : '—';
-  const lon = i.gps_longitude ? parseFloat(i.gps_longitude).toFixed(5) : '—';
-  const thumb = i.thumbnail
-    ? `<img src="${i.thumbnail}" style="width:46px;height:46px;object-fit:cover;border-radius:6px;display:block;">`
-    : `<span style="color:#94a3b8;font-size:.7rem;">—</span>`;
-  tr.innerHTML = `
-    <td style="font-family:'JetBrains Mono',monospace;font-weight:600;">${i.seq}</td>
-    <td><span class="swatch" style="background:${color}"></span>${i.team}</td>
-    <td style="padding:4px;">${thumb}</td>
-    <td style="font-family:'JetBrains Mono',monospace;">${i.filename}</td>
-    <td>${i.make || '—'} ${i.model || ''}</td>
-    <td style="font-family:'JetBrains Mono',monospace;">${i.date_time_original || '—'}</td>
-    <td style="font-family:'JetBrains Mono',monospace;">${lat}</td>
-    <td style="font-family:'JetBrains Mono',monospace;">${lon}</td>
-    <td>${flag}</td>`;
-  tr.addEventListener('click', () => {
-    if (i.gps_latitude) { map.setView([parseFloat(i.gps_latitude), parseFloat(i.gps_longitude)], 15); }
+const imagesFilter = document.getElementById('images-filter');
+const imagesFlaggedOnly = document.getElementById('images-flagged-only');
+const imagesCount = document.getElementById('images-count');
+
+function renderImages() {
+  const q = (imagesFilter.value || '').trim().toLowerCase();
+  const flaggedOnly = imagesFlaggedOnly.checked;
+  imagesBody.innerHTML = '';
+  let shown = 0;
+  imagesData.forEach(i => {
+    if (flaggedOnly && !i.flag) return;
+    if (q) {
+      const hay = [String(i.seq), i.team, i.filename, i.make, i.model,
+                   i.date_time_original, i.flag].join(' ').toLowerCase();
+      if (!hay.includes(q)) return;
+    }
+    shown++;
+    const tr = document.createElement('tr');
+    const flag = i.flag ? `<span class="flag">⚠ ${i.flag}</span>` : '';
+    const color = teamColors[i.team] || '#3b82f6';
+    const lat = i.gps_latitude ? parseFloat(i.gps_latitude).toFixed(5) : '—';
+    const lon = i.gps_longitude ? parseFloat(i.gps_longitude).toFixed(5) : '—';
+    const thumb = i.thumbnail
+      ? `<img src="${i.thumbnail}" style="width:46px;height:46px;object-fit:cover;border-radius:6px;display:block;">`
+      : `<span style="color:#94a3b8;font-size:.7rem;">—</span>`;
+    tr.innerHTML = `
+      <td style="font-family:'JetBrains Mono',monospace;font-weight:600;">${i.seq}</td>
+      <td><span class="swatch" style="background:${color}"></span>${i.team}</td>
+      <td style="padding:4px;">${thumb}</td>
+      <td style="font-family:'JetBrains Mono',monospace;">${i.filename}</td>
+      <td>${i.make || '—'} ${i.model || ''}</td>
+      <td style="font-family:'JetBrains Mono',monospace;">${i.date_time_original || '—'}</td>
+      <td style="font-family:'JetBrains Mono',monospace;">${lat}</td>
+      <td style="font-family:'JetBrains Mono',monospace;">${lon}</td>
+      <td>${flag}</td>`;
+    tr.addEventListener('click', () => {
+      if (i.gps_latitude) { map.setView([parseFloat(i.gps_latitude), parseFloat(i.gps_longitude)], 15); }
+    });
+    imagesBody.appendChild(tr);
   });
-  imagesBody.appendChild(tr);
-});
+  imagesCount.textContent = `Showing ${shown} / ${imagesData.length}`;
+}
+imagesFilter.addEventListener('input', renderImages);
+imagesFlaggedOnly.addEventListener('change', renderImages);
+renderImages();
 
 // ── Legend ────────────────────────────────────────────────────────
 const legend = L.control({ position: 'bottomright' });
