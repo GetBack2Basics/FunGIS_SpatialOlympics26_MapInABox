@@ -26,6 +26,33 @@ SpatialOlympics3/
 
 ## Actions taken (newest first)
 
+### 2026-08-14 (12) — Draggable/resizable panel layout + minimized movable legend
+User: elements must move & resize; show map first then tabs; legend minimized
+by default and movable.
+
+- **Template (`templates/exif_report_template.html`):** replaced the fixed
+  two-column `grid-dashboard` + single tabbed card with **three stacked,
+  draggable + resizable `.panel`s**, in the requested order:
+  1. **Map panel** (Geotagged Submissions Map + source toggles + time-slider),
+  2. **Data panel** (tabs: Data List / SQL Explorer),
+  3. **Team Submission Summary** panel (scorecard + compliance callouts).
+- Each panel has a drag handle (`.panel-head`, with a ⠿ grip) and a
+  bottom-right resize handle (`.panel-resizer`, min 320×240). Dragging moves
+  the panel within the container; resizing grows it and re-sizes the map
+  (`map.invalidateSize()`). Panels start at fixed heights (620/640/540 px).
+- **Legend** rewritten from a fixed `L.control` into a **minimized-by-default
+  movable element**: only a `🗺 Legend ▸` pill shows initially (`.hidden` in
+  markup); clicking toggles the panel open; it can be dragged by its title
+  bar anywhere over the map panel (clamped to bounds, pointer + touch
+  supported); a ✕ closes it. Team swatches are injected into `#legend-list`.
+- CSS: `.panel` / `.panel-head` / `.panel-resizer` / `.legend-toggle` /
+  `.legend-panel` added; map panel body is a flex column so `#map` fills the
+  space left by the toggles + slider (no forced scrollbar).
+- **Verification:** rebuilt (1.25 MB); no leftover `{{ }}`; `node --check`
+  passes; ad-hoc checks confirm map-panel-first ordering, 3 resizers, legend
+  starts `.hidden`, drag/resize JS present, scorecard/callout intact; full
+  pytest suite 9/9 green.
+
 ### 2026-08-14 (11) — Richer EXIN extraction + per-team data-quality scorecard + compliance callouts
 User picked the three "high value" items from the improvement list.
 
