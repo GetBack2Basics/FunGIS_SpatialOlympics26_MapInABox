@@ -105,8 +105,11 @@ def parse_dt(s):
 
 def dataset_schemas(photos, images, teams):
     """Describe the in-browser queryable tables + their columns for the UI."""
+    # The `thumbnail` field is a big base64 blob — useful for the Data List
+    # rendering but meaningless in SQL, so it's hidden from the schema.
+    hidden = {"thumbnail"}
     def cols(arr):
-        return list(arr[0].keys()) if arr else []
+        return [c for c in (arr[0].keys() if arr else []) if c not in hidden]
     return [
         {"name": "photos", "label": "photos (geotagged, with thumbnail)",
          "columns": cols(photos)},
@@ -119,6 +122,12 @@ def dataset_schemas(photos, images, teams):
 
 def build_payload(rows, cfg):
     team_colors = cfg.get("team_colors", {})
+
+    # Resolve the source picture folder (where original files live) — needed
+    # for thumbnails.
+    input_root = cfg.get("source_dir", "Input")
+    if not os.path.isabs(input_root):
+        input_root = os.path.join(WORKING_DIR, input_root)
 
     # ── Per-image records (exclude hard read errors) ────────────────
     records = []
@@ -133,6 +142,7 @@ def build_payload(rows, cfg):
             "date_time_original": r.get("date_time_original", ""),
             "gps_latitude": r.get("gps_latitude", ""),
             "gps_longitude": r.get("gps_longitude", ""),
+            "thumbnail": make_thumbnail(r["team"], r["filename"], input_root),
             "flag": flag_row(r),
         })
 
