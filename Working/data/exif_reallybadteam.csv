@@ -1,0 +1,7 @@
+team,filename,file_size_bytes,file_extension,image_width,image_height,make,model,date_time_original,date_time,orientation,software,lens_model,exposure_time,f_number,iso,focal_length,flash,gps_latitude,gps_longitude,exif_present
+reallybadteam,image0.jpeg,59462,jpeg,180,320,,,,,1,,,,,,,,,,true
+reallybadteam,image1.jpeg,64658,jpeg,180,320,,,,,1,,,,,,,,,,true
+reallybadteam,image2.jpeg,58659,jpeg,180,320,,,,,1,,,,,,,,,,true
+reallybadteam,image3.jpeg,70867,jpeg,320,180,,,,,1,,,,,,,,,,true
+reallybadteam,image4.jpeg,80865,jpeg,180,320,,,,,1,,,,,,,,,,true
+reallybadteam,image5.jpeg,51401,jpeg,180,320,,,,,1,,,,,,,,,,true

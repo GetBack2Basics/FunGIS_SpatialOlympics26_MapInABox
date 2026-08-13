@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ REPORT_TITLE }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- In-browser SQL engine for the SQL Explorer tab (vendored locally → works offline). -->
+<script src="../vendor/alasql.min.js"></script>
+<style>
+:root {
+  --bg-primary: #0b0f19;
+  --bg-secondary: #131a2c;
+  --card-bg: rgba(22, 30, 49, 0.75);
+  --border-color: rgba(59, 130, 246, 0.2);
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --accent-blue: #3b82f6;
+  --accent-green: #10b981;
+  --accent-yellow: #f59e0b;
+  --accent-red: #ef4444;
+}
+body {
+  font-family: 'Outfit', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  margin: 0;
+  padding: 2rem;
+  background-image: radial-gradient(circle at 10% 20%, rgba(59, 130, 246, 0.08) 0%, transparent 40%),
+                    radial-gradient(circle at 90% 80%, rgba(16, 185, 129, 0.08) 0%, transparent 40%);
+}
+.container { max-width: 1450px; margin: 0 auto; }
+header { margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+h1 {
+  font-size: 2.25rem; font-weight: 700; margin: 0 0 0.5rem 0;
+  background: linear-gradient(135deg, #60a5fa 0%, #34d399 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.subtitle { color: var(--text-secondary); font-size: 1rem; margin: 0; }
+.metadata-pill {
+  background: rgba(59, 130, 246, 0.1); border: 1px solid var(--border-color);
+  padding: 0.5rem 1rem; border-radius: 9999px; font-size: 0.875rem; color: #60a5fa; font-weight: 500;
+}
+.grid-dashboard { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+@media (max-width: 1024px) { .grid-dashboard { grid-template-columns: 1fr; } }
+.card {
+  background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid var(--border-color);
+  border-radius: 1rem; padding: 1.5rem; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+.card h2 {
+  font-size: 1.25rem; margin-top: 0; margin-bottom: 1rem; color: #60a5fa;
+  display: flex; align-items: center; gap: 0.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05); padding-bottom: 0.5rem;
+}
+#map { height: 550px; border-radius: 0.75rem; border: 1px solid rgba(255, 255, 255, 0.1); }
+.stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+@media (max-width: 768px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } }
+.stat-box { background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); padding: 1rem; border-radius: 0.75rem; text-align: center; }
+.stat-value { font-size: 1.75rem; font-weight: 700; color: var(--accent-green); margin-bottom: 0.25rem; }
+.stat-label { font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { padding: 0.75rem 1rem; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+th { color: var(--text-secondary); font-weight: 600; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; }
+tbody tr { cursor: pointer; transition: all 0.2s; }
+tbody tr:hover { background: rgba(59, 130, 246, 0.08); }
+.score-badge { padding: 0.25rem 0.5rem; border-radius: 0.375rem; font-weight: 600; font-size: 0.8rem; }
+.score-high { background: rgba(16, 185, 129, 0.15); color: #34d399; }
+.score-med { background: rgba(245, 158, 11, 0.15); color: #fbbf24; }
+.score-low { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+.tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.tab-btn { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: var(--text-secondary); padding: 0.5rem 1.25rem; border-radius: 0.5rem; cursor: pointer; font-weight: 500; transition: all 0.2s; }
+.tab-btn.active { background: var(--accent-blue); color: white; border-color: var(--accent-blue); }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+.section-half { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1.5rem; }
+@media (max-width: 768px) { .section-half { grid-template-columns: 1fr; } }
+.metric-list { list-style: none; padding: 0; margin: 0; }
+.metric-item { display: flex; justify-content: space-between; padding: 0.5rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.metric-label { font-weight: 500; }
+.metric-value { color: var(--accent-blue); font-family: 'JetBrains Mono', monospace; }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: middle; }
+.source-toggles { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
+.src-chip { display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); padding: 0.35rem 0.6rem; border-radius: 9999px; font-size: 0.8rem; cursor: pointer; user-select: none; }
+.src-chip input { accent-color: #3b82f6; margin: 0; }
+.leaflet-popup-content-wrapper { background: var(--bg-secondary) !important; color: var(--text-primary) !important; border: 1px solid var(--border-color) !important; font-family: 'Outfit', sans-serif !important; }
+.leaflet-popup-tip { background: var(--bg-secondary) !important; }
+.seq-marker { background: transparent; border: none; }  /* strip default divIcon box */
+.info.legend { background: rgba(19, 26, 44, 0.9); padding: 0.75rem; border-radius: 0.5rem; border: 1px solid var(--border-color); color: var(--text-primary); line-height: 1.5; }
+.info.legend i { width: 18px; height: 18px; float: left; margin-right: 8px; opacity: 0.8; border-radius: 4px; }
+.flag { color: var(--accent-yellow); font-weight: 600; }
+.flag-note { font-size: 0.82rem; color: var(--text-secondary); margin-top: 0.5rem; line-height: 1.5; }
+.footer { margin-top: 2rem; color: var(--text-secondary); font-size: 0.8rem; text-align: center; }
+
+/* ── SQL Explorer ──────────────────────────────────────────────── */
+.tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.tab-btn { background: var(--bg-secondary); color: var(--text-secondary); border: 1px solid var(--border-color);
+  padding: 0.5rem 1rem; border-radius: 0.5rem; cursor: pointer; font-family: 'Outfit'; font-weight: 600; font-size: 0.9rem; }
+.tab-btn.active { background: var(--accent-blue); color: #fff; border-color: var(--accent-blue); }
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+.sql-layout { display: grid; grid-template-columns: 240px 1fr; gap: 1rem; }
+@media (max-width: 800px) { .sql-layout { grid-template-columns: 1fr; } }
+.ds-panel { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 0.5rem; padding: 0.75rem; max-height: 520px; overflow-y: auto; }
+.ds-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); margin-bottom: 0.5rem; }
+.ds-table { cursor: pointer; padding: 0.35rem 0.5rem; border-radius: 0.35rem; font-weight: 600; }
+.ds-table:hover { background: rgba(59,130,246,0.15); }
+.ds-cols { margin: 0 0 0.25rem 1.25rem; }
+.ds-col { cursor: grab; padding: 0.15rem 0.4rem; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: #93c5fd;
+  border-radius: 0.25rem; }
+.ds-col:hover { background: rgba(59,130,246,0.18); }
+.ds-col:active { cursor: grabbing; }
+.palette { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.6rem; }
+.cmd { background: var(--bg-secondary); border: 1px solid var(--border-color); color: #cbd5e1; padding: 0.3rem 0.6rem;
+  border-radius: 0.35rem; cursor: pointer; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; user-select: none; }
+.cmd:hover { background: var(--accent-blue); color: #fff; }
+.editor-wrap { position: relative; }
+#sql-editor { width: 100%; box-sizing: border-box; min-height: 120px; resize: vertical; background: #0b1020; color: #e2e8f0;
+  border: 1px solid var(--border-color); border-radius: 0.5rem; padding: 0.75rem; font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; }
+.ac-box { position: absolute; z-index: 50; background: #131a2c; border: 1px solid var(--border-color); border-radius: 0.4rem;
+  max-height: 200px; overflow-y: auto; width: 320px; display: none; }
+.ac-item { padding: 0.35rem 0.6rem; cursor: pointer; font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; }
+.ac-item .kind { color: var(--text-secondary); font-size: 0.7rem; margin-left: 0.4rem; }
+.ac-item.sel, .ac-item:hover { background: rgba(59,130,246,0.25); }
+.sql-actions { display: flex; gap: 0.5rem; margin: 0.6rem 0; flex-wrap: wrap; }
+.btn { background: var(--accent-blue); color: #fff; border: none; padding: 0.5rem 1rem; border-radius: 0.5rem; cursor: pointer;
+  font-family: 'Outfit'; font-weight: 600; font-size: 0.85rem; }
+.btn.secondary { background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border-color); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.err-box { color: var(--accent-red); font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; white-space: pre-wrap; margin-top: 0.5rem; }
+.sql-note { font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.4rem; }
+.results-wrap { margin-top: 1rem; max-height: 360px; overflow: auto; }
+.results-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.results-wrap th { background: var(--bg-secondary); position: sticky; top: 0; text-align: left; padding: 0.4rem; font-family: 'JetBrains Mono', monospace; }
+.results-wrap td { padding: 0.3rem 0.4rem; border-top: 1px solid var(--border-color); font-family: 'JetBrains Mono', monospace; word-break: break-all; }
+/* Ask AI */
+.ai-box { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 0.5rem; padding: 1rem; margin-top: 1rem; }
+.ai-box textarea { width: 100%; box-sizing: border-box; min-height: 60px; background: #0b1020; color: #e2e8f0; border: 1px solid var(--border-color);
+  border-radius: 0.4rem; padding: 0.6rem; font-family: 'Outfit'; font-size: 0.85rem; resize: vertical; }
+.ai-prompt { white-space: pre-wrap; background: #0b1020; border: 1px solid var(--border-color); border-radius: 0.4rem; padding: 0.75rem;
+  font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; margin-top: 0.6rem; max-height: 300px; overflow: auto; }
+.copy-msg { color: var(--accent-green); font-size: 0.78rem; margin-left: 0.5rem; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>{{ REPORT_TITLE }}</h1>
+      <div class="subtitle">{{ REPORT_SUBTITLE }}</div>
+    </div>
+    <div class="metadata-pill">{{ ENGINE_LABEL }}</div>
+  </header>
+
+  <div class="stat-grid">
+    <div class="stat-box">
+      <div class="stat-value" id="stat-total">0</div>
+      <div class="stat-label">Total Images</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value" id="stat-teams">0</div>
+      <div class="stat-label">Teams</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value" id="stat-geotagged">0</div>
+      <div class="stat-label">Geotagged</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value" id="stat-errors">0</div>
+      <div class="stat-label">Read Errors</div>
+    </div>
+  </div>
+
+  <div class="grid-dashboard">
+    <div class="card">
+      <h2>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><line x1="9" y1="3" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="21"></line></svg>
+        Geotagged Submissions Map
+      </h2>
+      <div class="source-toggles" id="source-toggles"></div>
+      <div id="map"></div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+        Team Submission Summary
+      </h2>
+      <div style="max-height: 490px; overflow-y: auto;">
+        <table id="teams-table">
+          <thead>
+            <tr>
+              <th>Team</th>
+              <th>Images</th>
+              <th>Geotagged</th>
+              <th>Cameras</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <!-- Dynamic Injection -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="data">Data List</button>
+      <button class="tab-btn" data-tab="sql">SQL Explorer</button>
+    </div>
+
+    <!-- Data List pane -->
+    <div class="tab-pane active" id="pane-data">
+      <h2 style="color: #10b981;">Per-Image Detail &amp; Data Quality</h2>
+      <p class="flag-note">Only image records with captured EXIF are shown below. The full machine-readable record for all 37 files (including the zero-byte placeholders in <code>X/</code>) remains in <code>all_teams_exif.csv</code>. Items flagged <span class="flag">⚠</span> need attention.</p>
+      <div style="max-height: 520px; overflow-y: auto;">
+        <table id="images-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Team</th>
+              <th>Filename</th>
+              <th>Camera / Model</th>
+              <th>Date/Time Original</th>
+              <th>Lat</th>
+              <th>Lon</th>
+              <th>Flag</th>
+            </tr>
+          </thead>
+          <tbody>
+            <!-- Dynamic Injection -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SQL Explorer pane -->
+    <div class="tab-pane" id="pane-sql">
+      <h2 style="color: #10b981;">SQL Explorer</h2>
+      <p class="flag-note">Build a query by double-clicking / dragging datasets &amp; columns, or by clicking the command chips. The editor also autocompletes datasets, columns and SQL keywords. Queries run in-browser over the datasets below via AlaSQL.</p>
+      <div class="sql-layout">
+        <!-- Left: datasets + columns -->
+        <div class="ds-panel" id="ds-panel">
+          <div class="ds-title">Datasets &amp; Columns</div>
+          <div id="ds-tree"></div>
+        </div>
+        <!-- Right: palette + editor + results + ask AI -->
+        <div>
+          <div class="ds-title" style="margin-bottom:.4rem;">Command Palette (click / drag to insert)</div>
+          <div class="palette" id="palette"></div>
+          <div class="editor-wrap">
+            <textarea id="sql-editor" spellcheck="false" placeholder="SELECT * FROM photos WHERE team = 'The Layer Slayers' ORDER BY seq LIMIT 10"></textarea>
+            <div class="ac-box" id="ac-box"></div>
+          </div>
+          <div class="sql-actions">
+            <button class="btn" id="run-btn">Run Query</button>
+            <button class="btn secondary" id="update-map-btn" disabled>Update Map from Results</button>
+            <button class="btn secondary" id="reset-map-btn">Reset Map</button>
+            <button class="btn secondary" id="clear-btn">Clear</button>
+          </div>
+          <div class="err-box" id="sql-error"></div>
+          <div class="sql-note" id="sql-status"></div>
+          <div class="results-wrap" id="results-wrap"></div>
+
+          <!-- Ask AI -->
+          <div class="ai-box">
+            <div class="ds-title">Ask AI to write the SQL</div>
+            <p class="sql-note">Describe what you want in plain English. This builds a ready-to-copy prompt you paste into any LLM. Paste the LLM's SQL reply back into the editor above and press Run.</p>
+            <textarea id="ai-question" placeholder="e.g. Show me the 5 most recent photos with their team and camera"></textarea>
+            <div class="sql-actions">
+              <button class="btn" id="ai-build-btn">Build Prompt</button>
+              <button class="btn secondary" id="ai-copy-btn">Copy Prompt</button>
+              <span class="copy-msg" id="ai-copy-msg"></span>
+            </div>
+            <div class="ds-title" style="margin-top:.5rem;">Prompt to paste into your LLM</div>
+            <div class="ai-prompt" id="ai-prompt">(build a prompt above)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <p>Generated by build_exif_report.py | SpatialOlympics3 | {{ GENERATED_DATE }}</p>
+  </div>
+</div>
+
+<script>
+// Data injected by python builder
+const photosData = {{ PHOTOS_JSON }};          // geotagged points (Team Slayers + any future GPS)
+const teamsData = {{ TEAMS_JSON }};             // per-team summary
+const imagesData = {{ IMAGES_JSON }};           // all usable image rows (for detail table)
+const basemapsConfig = {{ BASEMAPS_JSON }};     // basemap definitions
+const teamColors = {{ TEAM_COLORS_JSON }};      // team -> hex colour
+
+// ── Dashboard metrics ──────────────────────────────────────────────
+document.getElementById('stat-total').textContent = teamsData.reduce((a, t) => a + t.image_count, 0);
+document.getElementById('stat-teams').textContent = teamsData.length;
+document.getElementById('stat-geotagged').textContent = photosData.length;
+document.getElementById('stat-errors').textContent = imagesData.filter(i => i.exif_present === 'error').length;
+
+// ── Map ────────────────────────────────────────────────────────────
+const map = L.map('map');
+
+// Basemaps
+const baseLayers = {};
+let firstBase = true;
+basemapsConfig.forEach(bm => {
+  let layer;
+  if (bm.type === 'wms') {
+    layer = L.tileLayer.wms(bm.url, Object.assign({ layers: bm.options.layers }, { format: 'image/png', transparent: true, version: '1.1.1', attribution: bm.attr }, bm.options));
+  } else {
+    layer = L.tileLayer(bm.url, Object.assign({ attribution: bm.attr }, bm.options));
+  }
+  baseLayers[bm.name] = layer;
+  if (bm.default && firstBase) { layer.addTo(map); firstBase = false; }
+});
+if (firstBase && basemapsConfig.length) { L.tileLayer(basemapsConfig[0].url, { attribution: basemapsConfig[0].attr }).addTo(map); }
+
+// Reusable marker factory — used for the default view AND query results.
+function makePhotoMarker(p) {
+  const lat = p.gps_latitude, lon = p.gps_longitude;
+  const color = teamColors[p.team] || '#3b82f6';
+  const icon = L.divIcon({
+    className: 'seq-marker',
+    html: `<div style="background:${color};border:2px solid #fff;color:#0b0f19;font-weight:700;
+              width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+              font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.5);font-family:'JetBrains Mono',monospace;">${p.seq ?? ''}</div>`,
+    iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -14]
+  });
+  const m = L.marker([lat, lon], { icon });
+  // Popup shows the actual photo (thumbnail) + metadata.
+  const imgTag = p.thumbnail
+    ? `<img src="${p.thumbnail}" style="width:240px;max-width:100%;border-radius:6px;margin-bottom:.5rem;display:block;">`
+    : `<div style="color:#94a3b8;font-size:.8rem;margin-bottom:.5rem;">(image not available)</div>`;
+  const popup = `
+    <div style="font-family:'Outfit',sans-serif;min-width:240px;">
+      ${imgTag}
+      <h3 style="margin:0 0 .4rem 0;color:#60a5fa;">#${p.seq ?? '?'} — ${p.team}</h3>
+      <table style="width:100%;border-collapse:collapse;font-size:.82rem;">
+        <tr><td style="padding:2px 0;color:#94a3b8;">File</td><td style="padding:2px 0;text-align:right;font-weight:bold;word-break:break-all;">${p.filename}</td></tr>
+        <tr><td style="padding:2px 0;color:#94a3b8;">Camera</td><td style="padding:2px 0;text-align:right;">${p.make || '—'} ${p.model || ''}</td></tr>
+        <tr><td style="padding:2px 0;color:#94a3b8;">Captured</td><td style="padding:2px 0;text-align:right;">${p.date_time_original || '—'}</td></tr>
+        <tr><td style="padding:2px 0;color:#94a3b8;">Lat, Lon</td><td style="padding:2px 0;text-align:right;font-family:'JetBrains Mono',monospace;">${lat.toFixed(5)}, ${lon.toFixed(5)}</td></tr>
+      </table>
+    </div>`;
+  m.bindPopup(popup);
+  return m;
+}
+
+// Photo markers grouped per team so each "source" can be toggled.
+const teamLayers = {};          // team -> L.layerGroup
+const photoMarkers = {};         // filename -> marker
+const allLatLng = [];
+photosData.forEach(p => {
+  if (!teamLayers[p.team]) { teamLayers[p.team] = L.layerGroup(); }
+  const m = makePhotoMarker(p);
+  m.addTo(teamLayers[p.team]);
+  photoMarkers[p.filename] = m;
+  allLatLng.push([p.gps_latitude, p.gps_longitude]);
+});
+
+if (allLatLng.length) {
+  map.fitBounds(L.latLngBounds(allLatLng).pad(0.2));
+} else {
+  map.setView([-25.0, 133.0], 4); // centre on Australia if nothing geotagged
+}
+
+// ── Source toggles (per team) ──────────────────────────────────────
+// Teams are ordered by first capture datetime so the toggle row reads in
+// chronological order.
+const teamOrder = [];
+const seen = new Set();
+photosData.forEach(p => { if (!seen.has(p.team)) { seen.add(p.team); teamOrder.push(p.team); } });
+// If a team has no geotagged photos, still list it (so all sources are togglable).
+teamsData.forEach(t => { if (!seen.has(t.team)) { seen.add(t.team); teamOrder.push(t.team); } });
+
+const toggleContainer = document.getElementById('source-toggles');
+const overlays = {};
+teamOrder.forEach(team => {
+  const color = teamColors[team] || '#3b82f6';
+  const layer = teamLayers[team] || L.layerGroup();
+  teamLayers[team] = layer;
+  overlays[team] = layer;
+  // Default on for teams that have geotagged points.
+  if (photosData.some(p => p.team === team)) { layer.addTo(map); }
+
+  const chip = document.createElement('label');
+  chip.className = 'src-chip';
+  chip.innerHTML = `<input type="checkbox" ${photosData.some(p => p.team === team) ? 'checked' : ''} style="accent-color:${color};">
+    <span class="swatch" style="background:${color}"></span>${team}`;
+  const cb = chip.querySelector('input');
+  cb.addEventListener('change', () => {
+    if (cb.checked) { layer.addTo(map); }
+    else { map.removeLayer(layer); }
+  });
+  toggleContainer.appendChild(chip);
+});
+
+L.control.layers(baseLayers, overlays, { collapsed: false }).addTo(map);
+
+// ── Team Summary table ─────────────────────────────────────────────
+const teamsBody = document.querySelector('#teams-table tbody');
+teamsData.forEach(t => {
+  const tr = document.createElement('tr');
+  const status = t.flag ? `<span class="flag">⚠ ${t.status}</span>` : t.status;
+  const color = teamColors[t.team] || '#3b82f6';
+  tr.innerHTML = `
+    <td><span class="swatch" style="background:${color}"></span>${t.team}</td>
+    <td style="font-family:'JetBrains Mono',monospace;">${t.image_count}</td>
+    <td style="font-family:'JetBrains Mono',monospace;">${t.geotagged_count}</td>
+    <td>${t.cameras || '—'}</td>
+    <td>${status}</td>`;
+  tr.addEventListener('click', () => {
+    // pan to first geotagged photo of this team if any
+    const p = photosData.find(x => x.team === t.team);
+    if (p) { map.setView([p.gps_latitude, p.gps_longitude], 13); }
+  });
+  teamsBody.appendChild(tr);
+});
+
+// ── Per-image detail table ─────────────────────────────────────────
+const imagesBody = document.querySelector('#images-table tbody');
+imagesData.forEach(i => {
+  const tr = document.createElement('tr');
+  const flag = i.flag ? `<span class="flag">⚠ ${i.flag}</span>` : '';
+  const color = teamColors[i.team] || '#3b82f6';
+  const lat = i.gps_latitude ? parseFloat(i.gps_latitude).toFixed(5) : '—';
+  const lon = i.gps_longitude ? parseFloat(i.gps_longitude).toFixed(5) : '—';
+  tr.innerHTML = `
+    <td style="font-family:'JetBrains Mono',monospace;font-weight:600;">${i.seq}</td>
+    <td><span class="swatch" style="background:${color}"></span>${i.team}</td>
+    <td style="font-family:'JetBrains Mono',monospace;">${i.filename}</td>
+    <td>${i.make || '—'} ${i.model || ''}</td>
+    <td style="font-family:'JetBrains Mono',monospace;">${i.date_time_original || '—'}</td>
+    <td style="font-family:'JetBrains Mono',monospace;">${lat}</td>
+    <td style="font-family:'JetBrains Mono',monospace;">${lon}</td>
+    <td>${flag}</td>`;
+  tr.addEventListener('click', () => {
+    if (i.gps_latitude) { map.setView([parseFloat(i.gps_latitude), parseFloat(i.gps_longitude)], 15); }
+  });
+  imagesBody.appendChild(tr);
+});
+
+// ── Legend ────────────────────────────────────────────────────────
+const legend = L.control({ position: 'bottomright' });
+legend.onAdd = function () {
+  const div = L.DomUtil.create('div', 'info legend');
+  let html = `<div style="font-weight:bold;margin-bottom:.5rem;font-size:.8rem;">Teams</div>`;
+  Object.keys(teamColors).forEach(team => {
+    html += `<i style="background:${teamColors[team]}"></i> ${team}<br>`;
+  });
+  div.innerHTML = html;
+  return div;
+};
+legend.addTo(map);
+
+// ── Tabs (Data List / SQL Explorer) ───────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('pane-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'sql') { setTimeout(() => map.invalidateSize(), 50); }
+  });
+});
+
+// ── SQL Explorer ──────────────────────────────────────────────────
+const datasets = {{ DATASETS_JSON }};
+const sqlKeywords = {{ SQL_KEYWORDS_JSON }};
+const editor = document.getElementById('sql-editor');
+const acBox = document.getElementById('ac-box');
+
+// Build the dataset/column tree (insert-able).
+const dsTree = document.getElementById('ds-tree');
+datasets.forEach(ds => {
+  const t = document.createElement('div');
+  t.className = 'ds-table';
+  t.textContent = ds.name;
+  t.title = ds.label;
+  t.addEventListener('dblclick', () => insertAtCursor(ds.name));
+  dsTree.appendChild(t);
+  const cols = document.createElement('div');
+  cols.className = 'ds-cols';
+  ds.columns.forEach(c => {
+    const col = document.createElement('div');
+    col.className = 'ds-col';
+    col.textContent = c;
+    col.draggable = true;
+    col.addEventListener('dblclick', () => insertAtCursor(c));
+    col.addEventListener('dragstart', e => e.dataTransfer.setData('text/plain', c));
+    cols.appendChild(col);
+  });
+  dsTree.appendChild(cols);
+});
+
+// Command palette.
+const palette = document.getElementById('palette');
+[...sqlKeywords, "=", "!=", ">", "<", ">=", "<=", "'", "(", ")", ",", "*"].forEach(kw => {
+  const b = document.createElement('span');
+  b.className = 'cmd';
+  b.textContent = kw;
+  b.draggable = true;
+  b.addEventListener('click', () => insertAtCursor(kw === "'" ? "''" : kw));
+  b.addEventListener('dragstart', e => e.dataTransfer.setData('text/plain', kw));
+  palette.appendChild(b);
+});
+
+// Insert text at the editor's caret (or append).
+function insertAtCursor(text) {
+  const s = editor.selectionStart, e = editor.selectionEnd;
+  const needsSpace = s > 0 && !/\s/.test(editor.value[s - 1] || '');
+  const pre = needsSpace ? ' ' : '';
+  editor.value = editor.value.slice(0, s) + pre + text + (text.endsWith("''") ? '' : ' ') + editor.value.slice(e);
+  const pos = s + pre.length + text.length + (text.endsWith("''") ? 0 : 1);
+  editor.focus();
+  editor.setSelectionRange(pos, pos);
+  hideAC();
+}
+// Allow dropping tokens into the editor.
+editor.addEventListener('dragover', e => e.preventDefault());
+editor.addEventListener('drop', e => {
+  e.preventDefault();
+  const txt = e.dataTransfer.getData('text/plain');
+  if (txt) insertAtCursor(txt);
+});
+
+// ── Autocomplete ─────────────────────────────────────────────────
+let acItems = [], acIndex = -1;
+function buildSuggestions() {
+  const upto = editor.value.slice(0, editor.selectionStart);
+  const m = upto.match(/[A-Za-z_][A-Za-z0-9_]*$/);
+  if (!m) return [];
+  const word = m[0].toLowerCase();
+  const cols = datasets.flatMap(d => d.columns);
+  const names = datasets.map(d => d.name);
+  const pool = [
+    ...names.map(n => ({ t: n, k: 'table' })),
+    ...cols.map(c => ({ t: c, k: 'column' })),
+    ...sqlKeywords.map(k => ({ t: k, k: 'keyword' })),
+  ];
+  return pool.filter(o => o.t.toLowerCase().startsWith(word));
+}
+function showAC() {
+  acItems = buildSuggestions();
+  if (!acItems.length) { hideAC(); return; }
+  acBox.innerHTML = '';
+  acItems.forEach((o, i) => {
+    const d = document.createElement('div');
+    d.className = 'ac-item' + (i === acIndex ? ' sel' : '');
+    d.innerHTML = `${o.t}<span class="kind">${o.k}</span>`;
+    d.addEventListener('mousedown', e => { e.preventDefault(); acceptAC(i); });
+    acBox.appendChild(d);
+  });
+  acBox.style.display = 'block';
+  acBox.style.left = '0';
+  acBox.style.top = (editor.offsetTop + editor.offsetHeight) + 'px';
+}
+function hideAC() { acBox.style.display = 'none'; acIndex = -1; }
+function acceptAC(i) {
+  const o = acItems[i]; if (!o) return;
+  const upto = editor.value.slice(0, editor.selectionStart);
+  const m = upto.match(/[A-Za-z_][A-Za-z0-9_]*$/);
+  const start = m ? editor.selectionStart - m[0].length : editor.selectionStart;
+  editor.value = editor.value.slice(0, start) + o.t + ' ' + editor.value.slice(editor.selectionEnd);
+  const pos = start + o.t.length + 1;
+  editor.focus();
+  editor.setSelectionRange(pos, pos);
+  hideAC();
+}
+editor.addEventListener('input', () => { acIndex = -1; showAC(); });
+editor.addEventListener('keydown', e => {
+  if (acBox.style.display === 'block' && acItems.length) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); acIndex = (acIndex + 1) % acItems.length; showAC(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); acIndex = (acIndex - 1 + acItems.length) % acItems.length; showAC(); }
+    else if (e.key === 'Tab' || e.key === 'Enter') { e.preventDefault(); acceptAC(acIndex < 0 ? 0 : acIndex); }
+    else if (e.key === 'Escape') { hideAC(); }
+  }
+});
+editor.addEventListener('blur', () => setTimeout(hideAC, 120));
+
+// ── Run query via AlaSQL ─────────────────────────────────────────
+let lastResult = null;
+function registerTables() {
+  if (typeof alasql === 'undefined') throw new Error('SQL engine (AlaSQL) failed to load. Check your network / CDN access.');
+  alasql('DROP TABLE IF EXISTS photos'); alasql('DROP TABLE IF EXISTS images'); alasql('DROP TABLE IF EXISTS teams');
+  alasql.tables.photos = { data: photosData.map(p => ({...p, gps_latitude: +p.gps_latitude, gps_longitude: +p.gps_longitude})) };
+  alasql.tables.images = { data: imagesData.map(p => ({...p, gps_latitude: p.gps_latitude ? +p.gps_latitude : null, gps_longitude: p.gps_longitude ? +p.gps_longitude : null})) };
+  alasql.tables.teams  = { data: teamsData };
+}
+function runQuery() {
+  const sql = editor.value.trim();
+  const errEl = document.getElementById('sql-error');
+  const statusEl = document.getElementById('sql-status');
+  const resEl = document.getElementById('results-wrap');
+  errEl.textContent = ''; statusEl.textContent = '';
+  if (!sql) { errEl.textContent = 'Enter a SQL query first.'; return; }
+  try {
+    registerTables();
+    const rows = alasql(sql);
+    lastResult = Array.isArray(rows) ? rows : [rows];
+    renderResults(lastResult, resEl);
+    statusEl.textContent = `${lastResult.length} row(s) returned.`;
+    document.getElementById('update-map-btn').disabled =
+      !lastResult.some(r => r.gps_latitude != null && r.gps_longitude != null);
+  } catch (err) {
+    errEl.textContent = 'SQL error: ' + err.message;
+    lastResult = null;
+    document.getElementById('update-map-btn').disabled = true;
+  }
+}
+function renderResults(rows, el) {
+  el.innerHTML = '';
+  if (!rows.length) { el.innerHTML = '<div class="sql-note">No rows.</div>'; return; }
+  const cols = Object.keys(rows[0]);
+  const table = document.createElement('table');
+  const thead = '<thead><tr>' + cols.map(c => `<th>${c}</th>`).join('') + '</tr></thead>';
+  const body = '<tbody>' + rows.map(r =>
+    '<tr>' + cols.map(c => `<td>${r[c] == null ? '' : String(r[c]).replace(/</g, '&lt;')}</td>`).join('') + '</tr>'
+  ).join('') + '</tbody>';
+  table.innerHTML = thead + body;
+  el.appendChild(table);
+}
+document.getElementById('run-btn').addEventListener('click', runQuery);
+document.getElementById('clear-btn').addEventListener('click', () => {
+  editor.value = ''; document.getElementById('sql-error').textContent = '';
+  document.getElementById('sql-status').textContent = ''; document.getElementById('results-wrap').innerHTML = '';
+  lastResult = null; document.getElementById('update-map-btn').disabled = true; hideAC();
+});
+
+// ── Update / reset map from query results ─────────────────────────
+const queryLayer = L.layerGroup();
+let queryActive = false;
+function updateMapFromResults() {
+  if (!lastResult) return;
+  queryLayer.clearLayers();
+  const pts = lastResult.filter(r => r.gps_latitude != null && r.gps_longitude != null);
+  if (!pts.length) { alert('No rows have gps_latitude / gps_longitude to plot.'); return; }
+  const ll = [];
+  pts.forEach(r => {
+    const rec = { team: r.team || 'Query', filename: r.filename || '', make: r.make || '', model: r.model || '',
+      date_time_original: r.date_time_original || '', seq: r.seq ?? '', thumbnail: r.thumbnail || '',
+      gps_latitude: +r.gps_latitude, gps_longitude: +r.gps_longitude };
+    queryLayer.addLayer(makePhotoMarker(rec));
+    ll.push([rec.gps_latitude, rec.gps_longitude]);
+  });
+  queryLayer.addTo(map);
+  queryActive = true;
+  map.fitBounds(L.latLngBounds(ll).pad(0.2));
+  document.getElementById('reset-map-btn').classList.add('active');
+}
+function resetMap() {
+  map.removeLayer(queryLayer);
+  queryActive = false;
+  if (allLatLng.length) map.fitBounds(L.latLngBounds(allLatLng).pad(0.2));
+}
+document.getElementById('update-map-btn').addEventListener('click', updateMapFromResults);
+document.getElementById('reset-map-btn').addEventListener('click', resetMap);
+
+// ── Ask AI prompt builder ────────────────────────────────────────
+const aiQuestion = document.getElementById('ai-question');
+const aiPrompt = document.getElementById('ai-prompt');
+function buildAIPrompt() {
+  const q = aiQuestion.value.trim();
+  if (!q) { aiPrompt.textContent = '(describe what you want first)'; return; }
+  const schema = datasets.map(d => `• ${d.name} (${d.columns.join(', ')})`).join('\n');
+  const prompt =
+`You are a SQL assistant for a photo/EXIF audit of a "SpatialOlympics3" mapping competition.
+Write a single SQL query that answers the request below.
+Rules:
+- Tables available (use these exact names):
+${schema}
+- Each photo row in 'photos' has a geotagged location (gps_latitude, gps_longitude), a capture timestamp (date_time_original), team, camera make/model, filename and a base64 thumbnail.
+- Respond with ONLY the SQL statement (no markdown fences, no commentary).
+- Use single quotes for string literals.
+
+Request: ${q}
+
+SQL:`;
+  aiPrompt.textContent = prompt;
+  document.getElementById('ai-copy-msg').textContent = '';
+}
+document.getElementById('ai-build-btn').addEventListener('click', buildAIPrompt);
+document.getElementById('ai-copy-btn').addEventListener('click', () => {
+  const txt = aiPrompt.textContent;
+  if (navigator.clipboard) { navigator.clipboard.writeText(txt).then(() =>
+    document.getElementById('ai-copy-msg').textContent = 'copied!'); }
+  else { document.getElementById('ai-copy-msg').textContent = 'select & copy manually'; }
+});
+</script>
+</body>
+</html>

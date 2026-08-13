@@ -1,0 +1,48 @@
+{
+  "report_title": "SpatialOlympics3 — Team Photo EXIF Report",
+  "report_subtitle": "Map of geotagged submissions, camera summary & data-quality review",
+  "input_csv": "data/all_teams_exif.csv",
+  "source_dir": "../Input",
+  "engine_label": "Offline EXIF / Local Spatial Audit",
+  "team_colors": {
+    "Orr roads lead to success": "#64748b",
+    "reallybadteam": "#ef4444",
+    "Shit-ake": "#f59e0b",
+    "The Layer Slayers": "#10b981",
+    "X": "#8b5cf6"
+  },
+  "basemaps": [
+    {
+      "name": "OpenStreetMap",
+      "url": "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+      "attr": "&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors",
+      "options": {"maxZoom": 19},
+      "type": "xyz",
+      "default": true
+    },
+    {
+      "name": "Light",
+      "url": "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+      "attr": "&copy; OpenStreetMap contributors &copy; <a href='https://carto.com/'>CARTO</a>",
+      "options": {"subdomains": "abcd", "maxZoom": 19},
+      "type": "xyz",
+      "default": false
+    },
+    {
+      "name": "Satellite",
+      "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      "attr": "Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community",
+      "options": {"maxZoom": 19},
+      "type": "xyz",
+      "default": false
+    },
+    {
+      "name": "QLD Topo",
+      "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Basemaps/QldMap_Topo/MapServer/WMTS/tile/1.0.0/QldMap_Topo/default/GoogleMapsCompatible/{z}/{y}/{x}.png",
+      "attr": "Queensland Government - QLD Spatial",
+      "options": {"maxZoom": 18},
+      "type": "xyz",
+      "default": false
+    }
+  ]
+}

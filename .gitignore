@@ -1,0 +1,12 @@
+# Source competition photos are NOT committed (privacy / size).
+# The pipeline regenerates everything from Input/ on the user's machine.
+Input/
+
+# Python caches
+__pycache__/
+*.pyc
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp

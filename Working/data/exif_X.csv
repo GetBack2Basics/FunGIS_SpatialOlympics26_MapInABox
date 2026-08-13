@@ -1,0 +1,14 @@
+team,filename,file_size_bytes,file_extension,image_width,image_height,make,model,date_time_original,date_time,orientation,software,lens_model,exposure_time,f_number,iso,focal_length,flash,gps_latitude,gps_longitude,exif_present
+X,Scanned_20260813-1705-01.jpg,0,jpg,,,,,,,,READ_ERROR: UnidentifiedImageError: cannot identify image file 'C:\\Projects\\FunGIS\\SpatialOlympics3\\Input\\X\\Scanned_20260813-1705-01.jpg',,,,,,,,,error
+X,Scanned_20260813-1705-02.jpg,0,jpg,,,,,,,,READ_ERROR: UnidentifiedImageError: cannot identify image file 'C:\\Projects\\FunGIS\\SpatialOlympics3\\Input\\X\\Scanned_20260813-1705-02.jpg',,,,,,,,,error
+X,Scanned_20260813-1705-03.jpg,0,jpg,,,,,,,,READ_ERROR: UnidentifiedImageError: cannot identify image file 'C:\\Projects\\FunGIS\\SpatialOlympics3\\Input\\X\\Scanned_20260813-1705-03.jpg',,,,,,,,,error
+X,Scanned_20260813-1705-04.jpg,0,jpg,,,,,,,,READ_ERROR: UnidentifiedImageError: cannot identify image file 'C:\\Projects\\FunGIS\\SpatialOlympics3\\Input\\X\\Scanned_20260813-1705-04.jpg',,,,,,,,,error
+X,Scanned_20260813-1705-05.jpg,0,jpg,,,,,,,,READ_ERROR: UnidentifiedImageError: cannot identify image file 'C:\\Projects\\FunGIS\\SpatialOlympics3\\Input\\X\\Scanned_20260813-1705-05.jpg',,,,,,,,,error
+X,Scanned_20260813-1705-06.jpg,0,jpg,,,,,,,,READ_ERROR: UnidentifiedImageError: cannot identify image file 'C:\\Projects\\FunGIS\\SpatialOlympics3\\Input\\X\\Scanned_20260813-1705-06.jpg',,,,,,,,,error
+X,Scanned_20260813-1705-07.jpg,0,jpg,,,,,,,,READ_ERROR: UnidentifiedImageError: cannot identify image file 'C:\\Projects\\FunGIS\\SpatialOlympics3\\Input\\X\\Scanned_20260813-1705-07.jpg',,,,,,,,,error
+X,Scanned_20260813-1705-08.jpg,0,jpg,,,,,,,,READ_ERROR: UnidentifiedImageError: cannot identify image file 'C:\\Projects\\FunGIS\\SpatialOlympics3\\Input\\X\\Scanned_20260813-1705-08.jpg',,,,,,,,,error
+X,Scanned_20260813-1705-09.jpg,0,jpg,,,,,,,,READ_ERROR: UnidentifiedImageError: cannot identify image file 'C:\\Projects\\FunGIS\\SpatialOlympics3\\Input\\X\\Scanned_20260813-1705-09.jpg',,,,,,,,,error
+X,Scanned_20260813-1705-10.jpg,0,jpg,,,,,,,,READ_ERROR: UnidentifiedImageError: cannot identify image file 'C:\\Projects\\FunGIS\\SpatialOlympics3\\Input\\X\\Scanned_20260813-1705-10.jpg',,,,,,,,,error
+X,Scanned_20260813-1705-11.jpg,0,jpg,,,,,,,,READ_ERROR: UnidentifiedImageError: cannot identify image file 'C:\\Projects\\FunGIS\\SpatialOlympics3\\Input\\X\\Scanned_20260813-1705-11.jpg',,,,,,,,,error
+X,Scanned_20260813-1705-12.jpg,0,jpg,,,,,,,,READ_ERROR: UnidentifiedImageError: cannot identify image file 'C:\\Projects\\FunGIS\\SpatialOlympics3\\Input\\X\\Scanned_20260813-1705-12.jpg',,,,,,,,,error
+X,Scanned_20260813-1705-13.jpg,0,jpg,,,,,,,,READ_ERROR: UnidentifiedImageError: cannot identify image file 'C:\\Projects\\FunGIS\\SpatialOlympics3\\Input\\X\\Scanned_20260813-1705-13.jpg',,,,,,,,,error

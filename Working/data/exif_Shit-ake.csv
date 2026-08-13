@@ -1,0 +1,3 @@
+team,filename,file_size_bytes,file_extension,image_width,image_height,make,model,date_time_original,date_time,orientation,software,lens_model,exposure_time,f_number,iso,focal_length,flash,gps_latitude,gps_longitude,exif_present
+Shit-ake,IMG20260813171401.jpg,11963557,jpg,3072,4096,OPPO,OPPO Reno13 5G,2026:08:13 17:14:01,2026:08:13 17:14:01,0,MediaTek Camera Application,OPPO Reno13 5G  front camera 3.20mm f/2.0,0.009999601,2.0,50,3.2,16,,,true
+Shit-ake,IMG20260813171411.jpg,9519875,jpg,3072,4096,OPPO,OPPO Reno13 5G,2026:08:13 17:14:11,2026:08:13 17:14:11,0,MediaTek Camera Application,OPPO Reno13 5G  back camera 4.84mm f/1.8,0.009992526,1.8,50,4.84,16,,,true
