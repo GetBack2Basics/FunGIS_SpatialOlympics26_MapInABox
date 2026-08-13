@@ -184,6 +184,11 @@ tbody tr:hover { background: rgba(59, 130, 246, 0.08); }
       </h2>
       <div class="source-toggles" id="source-toggles"></div>
       <div id="map"></div>
+      <div class="time-slider" style="display:flex; gap:.6rem; align-items:center; margin-top:.8rem; flex-wrap:wrap;">
+        <button class="btn" id="play-btn" style="padding:.3rem .7rem;">▶ Play</button>
+        <input type="range" id="time-range" min="1" max="1" value="1" style="flex:1; min-width:160px; accent-color:var(--accent-green);">
+        <span id="time-label" style="font-family:'JetBrains Mono',monospace; font-size:.8rem; color:var(--text-secondary); min-width:170px;">#1 / 1</span>
+      </div>
     </div>
 
     <div class="card">
@@ -371,17 +376,30 @@ function makePhotoMarker(p) {
   return m;
 }
 
-// Photo markers grouped per team so each "source" can be toggled.
-const teamLayers = {};          // team -> L.layerGroup
+// Photo markers (one per geotagged photo). Visibility is controlled by a
+// single refreshPhotoMarkers() driven by the per-team toggles AND the
+// capture-order time slider.
 const photoMarkers = {};         // filename -> marker
 const allLatLng = [];
 photosData.forEach(p => {
-  if (!teamLayers[p.team]) { teamLayers[p.team] = L.layerGroup(); }
   const m = makePhotoMarker(p);
-  m.addTo(teamLayers[p.team]);
   photoMarkers[p.filename] = m;
   allLatLng.push([p.gps_latitude, p.gps_longitude]);
 });
+
+// Which teams are currently toggled on.
+const teamEnabled = new Set(photosData.map(p => p.team));
+// Capture-order cutoff from the time slider (1..N). Photos with seq <= this show.
+let timeMax = photosData.length ? Math.max(...photosData.map(p => p.seq)) : 0;
+
+function refreshPhotoMarkers() {
+  photosData.forEach(p => {
+    const m = photoMarkers[p.filename];
+    const visible = teamEnabled.has(p.team) && p.seq <= timeMax;
+    if (visible) { if (!map.hasLayer(m)) m.addTo(map); }
+    else { if (map.hasLayer(m)) map.removeLayer(m); }
+  });
+}
 
 if (allLatLng.length) {
   map.fitBounds(L.latLngBounds(allLatLng).pad(0.2));
@@ -399,28 +417,60 @@ photosData.forEach(p => { if (!seen.has(p.team)) { seen.add(p.team); teamOrder.p
 teamsData.forEach(t => { if (!seen.has(t.team)) { seen.add(t.team); teamOrder.push(t.team); } });
 
 const toggleContainer = document.getElementById('source-toggles');
-const overlays = {};
 teamOrder.forEach(team => {
   const color = teamColors[team] || '#3b82f6';
-  const layer = teamLayers[team] || L.layerGroup();
-  teamLayers[team] = layer;
-  overlays[team] = layer;
   // Default on for teams that have geotagged points.
-  if (photosData.some(p => p.team === team)) { layer.addTo(map); }
+  const hasPoints = photosData.some(p => p.team === team);
+  if (!hasPoints) teamEnabled.delete(team);
 
   const chip = document.createElement('label');
   chip.className = 'src-chip';
-  chip.innerHTML = `<input type="checkbox" ${photosData.some(p => p.team === team) ? 'checked' : ''} style="accent-color:${color};">
+  chip.innerHTML = `<input type="checkbox" ${hasPoints ? 'checked' : ''} style="accent-color:${color};">
     <span class="swatch" style="background:${color}"></span>${team}`;
   const cb = chip.querySelector('input');
   cb.addEventListener('change', () => {
-    if (cb.checked) { layer.addTo(map); }
-    else { map.removeLayer(layer); }
+    if (cb.checked) { teamEnabled.add(team); }
+    else { teamEnabled.delete(team); }
+    refreshPhotoMarkers();
   });
   toggleContainer.appendChild(chip);
 });
 
-L.control.layers(baseLayers, overlays, { collapsed: false }).addTo(map);
+// ── Time slider (capture-order animation) ──────────────────────────
+const timeRange = document.getElementById('time-range');
+const timeLabel = document.getElementById('time-label');
+const playBtn = document.getElementById('play-btn');
+const maxSeq = photosData.length ? Math.max(...photosData.map(p => p.seq)) : 0;
+timeRange.max = maxSeq;
+timeRange.value = maxSeq;
+timeMax = maxSeq;
+function updateTimeLabel() {
+  const cur = photosData.find(p => p.seq === timeMax);
+  const cap = cur ? (cur.date_time_original || '—') : '—';
+  timeLabel.textContent = `#${timeMax} / ${maxSeq}  ·  ${cap}`;
+}
+timeRange.addEventListener('input', () => {
+  timeMax = +timeRange.value;
+  updateTimeLabel();
+  refreshPhotoMarkers();
+});
+let playTimer = null;
+function stopPlay() { if (playTimer) { clearInterval(playTimer); playTimer = null; playBtn.textContent = '▶ Play'; } }
+playBtn.addEventListener('click', () => {
+  if (playTimer) { stopPlay(); return; }
+  playBtn.textContent = '⏸ Pause';
+  if (+timeRange.value >= maxSeq) { timeRange.value = 1; timeMax = 1; updateTimeLabel(); refreshPhotoMarkers(); }
+  playTimer = setInterval(() => {
+    let v = +timeRange.value + 1;
+    if (v > maxSeq) { v = 1; }
+    timeRange.value = v; timeMax = v; updateTimeLabel(); refreshPhotoMarkers();
+    if (v === maxSeq) { stopPlay(); }
+  }, 700);
+});
+updateTimeLabel();
+
+// Basemap switcher (photo markers are managed directly, not as overlays).
+L.control.layers(baseLayers, null, { collapsed: false }).addTo(map);
 
 // ── Team Summary table ─────────────────────────────────────────────
 const teamsBody = document.querySelector('#teams-table tbody');
