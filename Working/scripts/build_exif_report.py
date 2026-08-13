@@ -105,9 +105,9 @@ def parse_dt(s):
 
 def dataset_schemas(photos, images, teams):
     """Describe the in-browser queryable tables + their columns for the UI."""
-    # The `thumbnail` field is a big base64 blob — useful for the Data List
-    # rendering but meaningless in SQL, so it's hidden from the schema.
-    hidden = {"thumbnail"}
+    # The `thumbnail` (base64 blob) and `file_sha256` (hash) are hidden from
+    # the schema — useful for rendering/dedup but not meaningful as SQL columns.
+    hidden = {"thumbnail", "file_sha256"}
     def cols(arr):
         return [c for c in (arr[0].keys() if arr else []) if c not in hidden]
     return [
@@ -137,11 +137,25 @@ def build_payload(rows, cfg):
         records.append({
             "team": r["team"],
             "filename": r["filename"],
+            "file_size_bytes": r.get("file_size_bytes", ""),
             "make": r.get("make", ""),
             "model": r.get("model", ""),
+            "orientation": r.get("orientation", ""),
+            "software": r.get("software", ""),
+            "lens_model": r.get("lens_model", ""),
+            "exposure_time": r.get("exposure_time", ""),
+            "f_number": r.get("f_number", ""),
+            "iso": r.get("iso", ""),
+            "focal_length": r.get("focal_length", ""),
+            "flash": r.get("flash", ""),
             "date_time_original": r.get("date_time_original", ""),
+            "date_time": r.get("date_time", ""),
             "gps_latitude": r.get("gps_latitude", ""),
             "gps_longitude": r.get("gps_longitude", ""),
+            "gps_altitude": r.get("gps_altitude", ""),
+            "gps_direction": r.get("gps_direction", ""),
+            "timezone_offset": r.get("timezone_offset", ""),
+            "file_sha256": r.get("file_sha256", ""),
             "thumbnail": make_thumbnail(r["team"], r["filename"], input_root),
             "flag": flag_row(r),
         })
@@ -177,44 +191,90 @@ def build_payload(rows, cfg):
             "thumbnail": make_thumbnail(rec["team"], rec["filename"], input_root),
         })
 
-    # ── Per-team summary ────────────────────────────────────────────
+    # ── Per-team summary (data-quality scorecard) ───────────────────
     teams = OrderedDict()
     for r in rows:
         t = r["team"]
         if t not in teams:
             teams[t] = {"team": t, "image_count": 0, "geotagged_count": 0,
-                        "cameras": set(), "flag": ""}
-        teams[t]["image_count"] += 1
+                        "datetime_count": 0, "cameras": set(),
+                        "hashes": [], "thumbnails": []}
+        d = teams[t]
+        d["image_count"] += 1
         if to_float(r.get("gps_latitude")) is not None:
-            teams[t]["geotagged_count"] += 1
+            d["geotagged_count"] += 1
+        if r.get("date_time_original"):
+            d["datetime_count"] += 1
         cam = " ".join(filter(None, [r.get("make", ""), r.get("model", "")])).strip()
         if cam:
-            teams[t]["cameras"].add(cam)
+            d["cameras"].add(cam)
+        h = r.get("file_sha256", "")
+        if h:
+            d["hashes"].append(h)
+
+    # Global duplicate detection: a hash appearing in >1 team (or >1 file
+    # within a team) is a candidate duplicate / shared submission.
+    from collections import Counter
+    all_hashes = []
+    for d in teams.values():
+        all_hashes.extend(d["hashes"])
+    hash_counts = Counter(all_hashes)
+    dup_hashes = {h for h, c in hash_counts.items() if c > 1}
 
     teams_list = []
     for t, d in teams.items():
         geotagged = d["geotagged_count"]
         count = d["image_count"]
+        coverage_pct = round(100.0 * geotagged / count, 1) if count else 0.0
+        dt_pct = round(100.0 * d["datetime_count"] / count, 1) if count else 0.0
+        cameras = sorted(d["cameras"])
+        # Camera consistency: 1 camera across all shots = consistent.
+        multi_cam = len(cameras) > 1
+        # Duplicates: how many of this team's files share a hash with another.
+        dup_in_team = sum(1 for h in d["hashes"] if h in dup_hashes)
+
+        # Status / flag logic.
         if count == 0:
-            flag = "Empty submission"
-            status = "Empty"
+            flag = "Empty submission"; status = "Empty"
         elif geotagged == 0:
-            flag = "No geotagged photos"
-            status = "No GPS"
+            flag = "No geotagged photos (compliance gap)"; status = "No GPS"
         else:
-            flag = ""
-            status = "OK"
+            issues = []
+            if coverage_pct < 100:
+                issues.append(f"only {coverage_pct}% geotagged")
+            if dt_pct < 100:
+                issues.append(f"only {dt_pct}% have timestamps")
+            if multi_cam:
+                issues.append(f"{len(cameras)} different cameras")
+            if dup_in_team:
+                issues.append(f"{dup_in_team} duplicate file(s) by hash")
+            flag = "; ".join(issues)
+            status = "OK" if not issues else "Review"
+
         teams_list.append({
             "team": t,
             "image_count": count,
             "geotagged_count": geotagged,
-            "cameras": ", ".join(sorted(d["cameras"])) if d["cameras"] else "",
+            "geotag_coverage_pct": coverage_pct,
+            "datetime_pct": dt_pct,
+            "camera_count": len(cameras),
+            "camera_consistent": not multi_cam,
+            "duplicate_count": dup_in_team,
+            "cameras": ", ".join(cameras) if cameras else "",
             "status": status,
             "flag": flag,
         })
 
+    # Cross-team duplicate summary (for the compliance callout).
+    cross_team_dups = []
+    for h in sorted(dup_hashes):
+        owners = sorted({t for t, d in teams.items() if h in d["hashes"]})
+        if len(owners) > 1:
+            cross_team_dups.append({"hash": h, "teams": owners,
+                                    "count": hash_counts[h]})
+
     images = records  # already sorted by datetime, with seq assigned
-    return photos, teams_list, images
+    return photos, teams_list, images, cross_team_dups
 
 
 def main():
@@ -241,8 +301,8 @@ def main():
     print(f"      {len(rows)} rows loaded")
 
     print(f"[3/5] Computing geotagged points, team & image summaries...")
-    photos, teams_list, images = build_payload(rows, cfg)
-    print(f"      geotagged points: {len(photos)} | teams: {len(teams_list)} | detail rows: {len(images)}")
+    photos, teams_list, images, cross_team_dups = build_payload(rows, cfg)
+    print(f"      geotagged points: {len(photos)} | teams: {len(teams_list)} | detail rows: {len(images)} | cross-team dup groups: {len(cross_team_dups)}")
 
     schemas = dataset_schemas(photos, images, teams_list)
     # SQL keywords / command palette (single source of truth for the UI).
@@ -264,6 +324,7 @@ def main():
     html = html.replace("{{ PHOTOS_JSON }}", json.dumps(photos))
     html = html.replace("{{ TEAMS_JSON }}", json.dumps(teams_list))
     html = html.replace("{{ IMAGES_JSON }}", json.dumps(images))
+    html = html.replace("{{ CROSS_TEAM_DUPS_JSON }}", json.dumps(cross_team_dups))
     html = html.replace("{{ BASEMAPS_JSON }}", json.dumps(cfg.get("basemaps", [])))
     html = html.replace("{{ TEAM_COLORS_JSON }}", json.dumps(cfg.get("team_colors", {})))
     html = html.replace("{{ DATASETS_JSON }}", json.dumps(schemas))

@@ -23,6 +23,7 @@ Usage:
 import os
 import sys
 import csv
+import hashlib
 import traceback
 
 from PIL import Image, ExifTags
@@ -61,6 +62,10 @@ COLUMNS = [
     "flash",
     "gps_latitude",
     "gps_longitude",
+    "gps_altitude",
+    "gps_direction",
+    "timezone_offset",
+    "file_sha256",
     "exif_present",
 ]
 
@@ -168,6 +173,42 @@ def extract_exif(path):
             lat, lon = gps_coords(gps)
             row["gps_latitude"] = lat if lat is not None else ""
             row["gps_longitude"] = lon if lon is not None else ""
+
+            # GPS altitude (metres; negative below sea level).
+            try:
+                alt = gps.get("GPSAltitude")
+                if alt is not None:
+                    alt_v = rational_to_float(alt)
+                    if alt_v is not None:
+                        row["gps_altitude"] = round(alt_v, 2)
+            except Exception:
+                pass
+            # GPS direction/bearing (degrees, 0=North).
+            try:
+                d = gps.get("GPSImgDirection") or gps.get("GPSTrack")
+                if d is not None:
+                    dv = rational_to_float(d)
+                    if dv is not None:
+                        row["gps_direction"] = round(dv, 1)
+            except Exception:
+                pass
+
+            # Timezone offset from the EXIF OffsetTime / OffsetTimeOriginal tags
+            # (e.g. "+10:00"); falls back to OffsetTime if Original absent.
+            tz = exif_ifd.get("OffsetTimeOriginal") or exif_ifd.get("OffsetTime") \
+                 or base.get("OffsetTimeOriginal") or base.get("OffsetTime")
+            if tz:
+                row["timezone_offset"] = clean(tz)
+
+            # File hash (content fingerprint) for duplicate detection.
+            try:
+                h = hashlib.sha256()
+                with open(path, "rb") as fh:
+                    for chunk in iter(lambda: fh.read(65536), b""):
+                        h.update(chunk)
+                row["file_sha256"] = h.hexdigest()
+            except Exception:
+                row["file_sha256"] = ""
 
             # A row counts as having EXIF if anything beyond size was found.
             collected = [row[c] for c in COLUMNS if c not in ("team", "filename",

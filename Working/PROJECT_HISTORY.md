@@ -26,6 +26,41 @@ SpatialOlympics3/
 
 ## Actions taken (newest first)
 
+### 2026-08-14 (11) — Richer EXIN extraction + per-team data-quality scorecard + compliance callouts
+User picked the three "high value" items from the improvement list.
+
+**Richer EXIF (`scripts/extract_exif.py`):**
+- Added `hashlib`; new CSV columns: `gps_altitude`, `gps_direction`,
+  `timezone_offset`, `file_sha256`. GPS altitude/direction decoded from the
+  GPS IFD; timezone from EXIF `OffsetTime`/`OffsetTimeOriginal`; SHA-256
+  content hash of each file (for duplicate detection). Re-ran → 49 image rows
+  (Orr now has 12 readable images), with altitude/direction/tz/hash populated
+  where present.
+
+**Scorecard (`scripts/build_exif_report.py`):**
+- `build_payload()` now returns a 4th value: `cross_team_dups` (files whose
+  content hash appears in >1 team). Per-team summary gained `geotag_coverage_pct`,
+  `datetime_pct`, `camera_count`, `camera_consistent`, `duplicate_count`, plus
+  a `status` of OK / Review / No GPS / Empty and a human-readable `flag`.
+- `dataset_schemas` hides `thumbnail` + `file_sha256` (blobs) but now exposes
+  the richer QA columns (gps_altitude, gps_direction, iso, exposure_time, …).
+- Injected `{{ CROSS_TEAM_DUPS_JSON }}`.
+
+**Template (`templates/exif_report_template.html`):**
+- Team Summary table gained Geo %, Datetime %, Cameras (with "mixed" tag),
+  Dups columns.
+- A **compliance callout** block above the table: warns on teams that
+  submitted photos but geotagged NONE, and on cross-team duplicate files; or
+  shows an all-clear when none.
+- Per-image Data List table gained Alt / ISO / Exp·f columns; rows carry the
+  full richer-EXIF record.
+- `.callout` / `.warn` / `.ok` styles added.
+
+**Verification:** rebuilt (1.24 MB); no leftover `{{ }}`; `node --check`
+passes; Node sim of scorecard math confirmed — Layer Slayers 100%/OK, Orr
+41.7%/Review, 3 no-GPS teams (Shit-ake, X, reallybadteam) flagged, 0 cross-team
+dups.
+
 ### 2026-08-14 (10) — Example-query dropdown in SQL Explorer
 User: add a couple of queries into a dropdown people can choose and modify.
 

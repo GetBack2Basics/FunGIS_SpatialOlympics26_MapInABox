@@ -144,6 +144,9 @@ tbody tr:hover { background: rgba(59, 130, 246, 0.08); }
   font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; margin-top: 0.6rem; max-height: 300px; overflow: auto; }
 .example-select { background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border-color);
   border-radius: 0.4rem; padding: 0.4rem 0.6rem; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; max-width: 420px; }
+.callout { padding: .55rem .8rem; border-radius: .4rem; margin-bottom: .6rem; font-size: .85rem; line-height: 1.4; }
+.callout.warn { background: rgba(245,158,11,.12); border: 1px solid var(--accent-amber, #f59e0b); color: #fbbf24; }
+.callout.ok { background: rgba(16,185,129,.12); border: 1px solid var(--accent-green, #10b981); color: #34d399; }
 .copy-msg { color: var(--accent-green); font-size: 0.78rem; margin-left: 0.5rem; }
 </style>
 </head>
@@ -203,7 +206,10 @@ tbody tr:hover { background: rgba(59, 130, 246, 0.08); }
               <th>Team</th>
               <th>Images</th>
               <th>Geotagged</th>
+              <th>Geo&nbsp;%</th>
+              <th>Datetime&nbsp;%</th>
               <th>Cameras</th>
+              <th>Dups</th>
               <th>Status</th>
             </tr>
           </thead>
@@ -244,6 +250,9 @@ tbody tr:hover { background: rgba(59, 130, 246, 0.08); }
               <th>Date/Time Original</th>
               <th>Lat</th>
               <th>Lon</th>
+              <th>Alt</th>
+              <th>ISO</th>
+              <th>Exp / f</th>
               <th>Flag</th>
             </tr>
           </thead>
@@ -317,6 +326,7 @@ tbody tr:hover { background: rgba(59, 130, 246, 0.08); }
 // Data injected by python builder
 const photosData = {{ PHOTOS_JSON }};          // geotagged points (Team Slayers + any future GPS)
 const teamsData = {{ TEAMS_JSON }};             // per-team summary
+const crossTeamDups = {{ CROSS_TEAM_DUPS_JSON }}; // files shared across teams (by hash)
 const imagesData = {{ IMAGES_JSON }};           // all usable image rows (for detail table)
 const basemapsConfig = {{ BASEMAPS_JSON }};     // basemap definitions
 const teamColors = {{ TEAM_COLORS_JSON }};      // team -> hex colour
@@ -472,18 +482,22 @@ updateTimeLabel();
 // Basemap switcher (photo markers are managed directly, not as overlays).
 L.control.layers(baseLayers, null, { collapsed: false }).addTo(map);
 
-// ── Team Summary table ─────────────────────────────────────────────
+// ── Team Summary table (data-quality scorecard) ──────────────────
 const teamsBody = document.querySelector('#teams-table tbody');
 teamsData.forEach(t => {
   const tr = document.createElement('tr');
-  const status = t.flag ? `<span class="flag">⚠ ${t.status}</span>` : t.status;
+  const statusEl = t.flag ? `<span class="flag">⚠ ${t.status}</span>` : t.status;
   const color = teamColors[t.team] || '#3b82f6';
+  const dupCell = t.duplicate_count ? `<span class="flag">${t.duplicate_count}</span>` : '0';
   tr.innerHTML = `
     <td><span class="swatch" style="background:${color}"></span>${t.team}</td>
     <td style="font-family:'JetBrains Mono',monospace;">${t.image_count}</td>
     <td style="font-family:'JetBrains Mono',monospace;">${t.geotagged_count}</td>
-    <td>${t.cameras || '—'}</td>
-    <td>${status}</td>`;
+    <td style="font-family:'JetBrains Mono',monospace;">${t.geotag_coverage_pct}%</td>
+    <td style="font-family:'JetBrains Mono',monospace;">${t.datetime_pct}%</td>
+    <td>${t.cameras || '—'}${t.camera_consistent ? '' : ' <span class="flag">mixed</span>'}</td>
+    <td style="font-family:'JetBrains Mono',monospace;">${dupCell}</td>
+    <td>${statusEl}</td>`;
   tr.addEventListener('click', () => {
     // pan to first geotagged photo of this team if any
     const p = photosData.find(x => x.team === t.team);
@@ -491,6 +505,29 @@ teamsData.forEach(t => {
   });
   teamsBody.appendChild(tr);
 });
+
+// ── Compliance callouts (no-GPS teams + cross-team duplicates) ────
+const calloutHost = document.querySelector('#teams-card-callouts') || (() => {
+  const el = document.createElement('div');
+  el.id = 'teams-card-callouts';
+  const tbl = document.querySelector('#teams-table');
+  tbl.parentElement.insertBefore(el, tbl);
+  return el;
+})();
+const noGpsTeams = teamsData.filter(t => t.geotagged_count === 0 && t.image_count > 0);
+let callouts = '';
+if (noGpsTeams.length) {
+  callouts += `<div class="callout warn">⚠ <b>Compliance gap:</b> ${noGpsTeams.length} team(s) submitted photos but geotagged NONE — they plot no points on the map: ${noGpsTeams.map(t => t.team).join(', ')}.</div>`;
+}
+if (crossTeamDups.length) {
+  const parts = crossTeamDups.map(d =>
+    `${d.teams.join(' & ')} (${d.count} shared file(s))`);
+  callouts += `<div class="callout warn">⚠ <b>Duplicate submissions:</b> ${parts.length} file(s) submitted by multiple teams (matched by content hash): ${parts.join('; ')}.</div>`;
+}
+if (!callouts) {
+  callouts = `<div class="callout ok">✓ All teams geotagged at least one photo; no cross-team duplicate files detected.</div>`;
+}
+calloutHost.innerHTML = callouts;
 
 // ── Per-image detail table (filterable) ───────────────────────────
 const imagesBody = document.querySelector('#images-table tbody');
@@ -528,6 +565,9 @@ function renderImages() {
       <td style="font-family:'JetBrains Mono',monospace;">${i.date_time_original || '—'}</td>
       <td style="font-family:'JetBrains Mono',monospace;">${lat}</td>
       <td style="font-family:'JetBrains Mono',monospace;">${lon}</td>
+      <td style="font-family:'JetBrains Mono',monospace;">${i.gps_altitude ? i.gps_altitude + 'm' : '—'}</td>
+      <td style="font-family:'JetBrains Mono',monospace;">${i.iso || '—'}</td>
+      <td style="font-family:'JetBrains Mono',monospace;">${i.exposure_time || '—'}${i.f_number ? ' / f' + i.f_number : ''}</td>
       <td>${flag}</td>`;
     tr.addEventListener('click', () => {
       if (i.gps_latitude) { map.setView([parseFloat(i.gps_latitude), parseFloat(i.gps_longitude)], 15); }

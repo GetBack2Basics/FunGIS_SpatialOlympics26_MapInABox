@@ -1,7 +1,7 @@
-team,filename,file_size_bytes,file_extension,image_width,image_height,make,model,date_time_original,date_time,orientation,software,lens_model,exposure_time,f_number,iso,focal_length,flash,gps_latitude,gps_longitude,exif_present
-reallybadteam,image0.jpeg,59462,jpeg,180,320,,,,,1,,,,,,,,,,true
-reallybadteam,image1.jpeg,64658,jpeg,180,320,,,,,1,,,,,,,,,,true
-reallybadteam,image2.jpeg,58659,jpeg,180,320,,,,,1,,,,,,,,,,true
-reallybadteam,image3.jpeg,70867,jpeg,320,180,,,,,1,,,,,,,,,,true
-reallybadteam,image4.jpeg,80865,jpeg,180,320,,,,,1,,,,,,,,,,true
-reallybadteam,image5.jpeg,51401,jpeg,180,320,,,,,1,,,,,,,,,,true
+team,filename,file_size_bytes,file_extension,image_width,image_height,make,model,date_time_original,date_time,orientation,software,lens_model,exposure_time,f_number,iso,focal_length,flash,gps_latitude,gps_longitude,gps_altitude,gps_direction,timezone_offset,file_sha256,exif_present
+reallybadteam,image0.jpeg,59462,jpeg,180,320,,,,,1,,,,,,,,,,,,,30c00709b41c9884ba0f982beed243ab65696ebed4577e4035d81e9e3d4ed2e0,true
+reallybadteam,image1.jpeg,64658,jpeg,180,320,,,,,1,,,,,,,,,,,,,e38bcf0e6c757dbff9f2885c0edf190adf22cc3897ac6da898119e6b3c3fcdcf,true
+reallybadteam,image2.jpeg,58659,jpeg,180,320,,,,,1,,,,,,,,,,,,,cea17493fa3f9b861e6b923790a6f0ac296d0ec45d0f364a11f78ac1f9ba1e01,true
+reallybadteam,image3.jpeg,70867,jpeg,320,180,,,,,1,,,,,,,,,,,,,d4a70a1292ea38dd7e5fa554e3835cd1214c222b5405243f049ea0699d4bf29b,true
+reallybadteam,image4.jpeg,80865,jpeg,180,320,,,,,1,,,,,,,,,,,,,4c45a248b8e6819362f5e5bb4933528d3d9718f8165c31a62b801007f786e2d2,true
+reallybadteam,image5.jpeg,51401,jpeg,180,320,,,,,1,,,,,,,,,,,,,f730ae36d35959c7a3be39fe1ba771faa361fde93444d310f0a159d4e75db598,true

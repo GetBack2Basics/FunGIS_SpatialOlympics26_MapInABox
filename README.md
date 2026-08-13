@@ -7,21 +7,29 @@ CSV files and an interactive HTML audit/report.
 ## What it does
 
 1. **Extracts EXIF** from every image under `Input/<team>/` (JPEG, JPG, HEIC)
-   — camera make/model, capture timestamp, GPS coordinates, dimensions, file
-   size, orientation, and more — and writes one CSV per team plus a combined
-   `all_teams_exif.csv`.
+   — camera make/model, capture timestamp, GPS coordinates (incl. **altitude
+   and bearing**), timezone, exposure/f-number/ISO, file dimensions, and a
+   **SHA-256 content hash** (for duplicate detection) — and writes one CSV
+   per team plus a combined `all_teams_exif.csv`.
 2. **Builds an interactive report** (`output/SpatialOlympics3_EXIF_Report.html`)
    with:
    - a **map** of geotagged submissions (team-coloured, numbered in capture
-     order, with the actual photo + metadata in each popup),
+     order, with the actual photo + metadata in each popup), plus a
+     **capture-order time-slider** (▶ Play to animate the photos appearing),
    - per-team **source toggles**,
-   - a **Data List** table of every usable image (with capture-order `#` and
-     data-quality flags), and
+   - a **Team Submission Summary** scorecard — geotag coverage %, timestamp
+     coverage %, camera consistency, duplicate-file count, and a **compliance
+     callout** flagging teams that submitted photos but geotagged NONE and any
+     cross-team duplicate files,
+   - a **Data List** table of every usable image (with capture-order `#`,
+     thumbnail, richer-EXIF columns, and data-quality flags), plus a
+     search/filter box, and
    - a **SQL Explorer** tab where you can query the datasets in-browser
      (AlaSQL), with a clickable/draggable command palette, autocomplete over
-     the real dataset schemas, result tables, and a button to **plot query
-     results back onto the map**. An **"Ask AI"** box builds a copy-paste
-     prompt you can hand to any LLM to generate the SQL for you.
+     the real dataset schemas, result tables, an **Export Results CSV** button,
+     example-query dropdown, and a button to **plot query results back onto the
+     map**. An **"Ask AI"** box builds a copy-paste prompt you can hand to any
+     LLM to generate the SQL for you.
 
 ## Layout
 
