@@ -142,6 +142,8 @@ tbody tr:hover { background: rgba(59, 130, 246, 0.08); }
   border-radius: 0.4rem; padding: 0.6rem; font-family: 'Outfit'; font-size: 0.85rem; resize: vertical; }
 .ai-prompt { white-space: pre-wrap; background: #0b1020; border: 1px solid var(--border-color); border-radius: 0.4rem; padding: 0.75rem;
   font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; margin-top: 0.6rem; max-height: 300px; overflow: auto; }
+.example-select { background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border-color);
+  border-radius: 0.4rem; padding: 0.4rem 0.6rem; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; max-width: 420px; }
 .copy-msg { color: var(--accent-green); font-size: 0.78rem; margin-left: 0.5rem; }
 </style>
 </head>
@@ -253,6 +255,13 @@ tbody tr:hover { background: rgba(59, 130, 246, 0.08); }
         <div>
           <div class="ds-title" style="margin-bottom:.4rem;">Command Palette (click / drag to insert)</div>
           <div class="palette" id="palette"></div>
+          <div style="display:flex; gap:.5rem; align-items:center; margin-bottom:.5rem; flex-wrap:wrap;">
+            <label class="ds-title" for="example-select" style="margin:0;">Example query:</label>
+            <select id="example-select" class="example-select">
+              <option value="">— choose a query to load —</option>
+            </select>
+            <span class="sql-note" style="margin:0;">(loads into the editor so you can modify it)</span>
+          </div>
           <div class="editor-wrap">
             <textarea id="sql-editor" spellcheck="false" placeholder="SELECT * FROM photos WHERE team = 'The Layer Slayers' ORDER BY seq LIMIT 10"></textarea>
             <div class="ac-box" id="ac-box"></div>
@@ -510,6 +519,51 @@ const palette = document.getElementById('palette');
   b.addEventListener('click', () => insertAtCursor(kw === "'" ? "''" : kw));
   b.addEventListener('dragstart', e => e.dataTransfer.setData('text/plain', kw));
   palette.appendChild(b);
+});
+
+// Example queries — populate the dropdown; choosing one loads it into
+// the editor (editable) and focuses it. Not auto-run, so users can modify.
+const exampleQueries = [
+  "All geotagged photos, in capture order",
+  "Photos for a specific team (The Layer Slayers)",
+  "Count of images per team",
+  "5 most-recent photos (with team + camera)",
+  "Images that are NOT geotagged",
+  "Teams ranked by geotagged coverage",
+  "Distinct camera models used",
+  "Photos in a GPS latitude/longitude box",
+];
+const exampleSQL = {
+  "All geotagged photos, in capture order":
+    "SELECT seq, team, filename, date_time_original, gps_latitude, gps_longitude\nFROM photos\nORDER BY seq;",
+  "Photos for a specific team (The Layer Slayers)":
+    "SELECT * FROM photos\nWHERE team = 'The Layer Slayers'\nORDER BY seq;",
+  "Count of images per team":
+    "SELECT team, COUNT(*) AS image_count\nFROM images\nGROUP BY team\nORDER BY image_count DESC;",
+  "5 most-recent photos (with team + camera)":
+    "SELECT seq, team, filename, make, model, date_time_original\nFROM photos\nORDER BY date_time_original DESC\nLIMIT 5;",
+  "Images that are NOT geotagged":
+    "SELECT seq, team, filename\nFROM images\nWHERE gps_latitude IS NULL OR gps_longitude IS NULL;",
+  "Teams ranked by geotagged coverage":
+    "SELECT t.team,\n       SUM(CASE WHEN i.gps_latitude IS NOT NULL THEN 1 ELSE 0 END) AS geotagged,\n       COUNT(*) AS cnt,\n       ROUND(100.0 * SUM(CASE WHEN i.gps_latitude IS NOT NULL THEN 1 ELSE 0 END) / COUNT(*), 1) AS pct\nFROM images i\nJOIN teams t ON t.team = i.team\nGROUP BY t.team\nORDER BY pct DESC;",
+  "Distinct camera models used":
+    "SELECT DISTINCT make, model\nFROM images\nWHERE make <> ''\nORDER BY make, model;",
+  "Photos in a GPS latitude/longitude box":
+    "SELECT seq, team, filename, gps_latitude, gps_longitude\nFROM photos\nWHERE gps_latitude BETWEEN -17 AND -16\n  AND gps_longitude BETWEEN 145 AND 146\nORDER BY seq;",
+};
+const exampleSelect = document.getElementById('example-select');
+exampleQueries.forEach(label => {
+  const opt = document.createElement('option');
+  opt.value = label; opt.textContent = label;
+  exampleSelect.appendChild(opt);
+});
+exampleSelect.addEventListener('change', () => {
+  const sql = exampleSQL[exampleSelect.value];
+  if (!sql) return;
+  editor.value = sql;
+  editor.focus();
+  editor.setSelectionRange(editor.value.length, editor.value.length);
+  // re-run autocomplete build silently (no popup unless typing)
 });
 
 // Insert text at the editor's caret (or append).

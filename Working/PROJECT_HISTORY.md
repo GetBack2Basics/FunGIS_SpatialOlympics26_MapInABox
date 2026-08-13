@@ -26,6 +26,23 @@ SpatialOlympics3/
 
 ## Actions taken (newest first)
 
+### 2026-08-14 (10) — Example-query dropdown in SQL Explorer
+User: add a couple of queries into a dropdown people can choose and modify.
+
+- **Template (`templates/exif_report_template.html`):**
+  - Added an "Example query" `<select>` above the editor, populated with 8
+    ready-made queries (all photos / by team / counts per team / 5 most
+    recent / non-geotagged / geotagged-coverage JOIN / distinct cameras /
+    GPS bounding box).
+  - Selecting one **loads the SQL into the editor** (editable) and focuses it
+    — it does NOT auto-run, so users can tweak then press Run.
+  - Added `.example-select` style.
+- **Verification:** rebuilt; `node --check` passes; ran all 8 example queries
+  against the vendored AlaSQL + baked-in data — 7 passed first try, the
+  coverage `JOIN` initially failed because AlaSQL rejected the alias `total`
+  (reserved-word collision) → renamed to `cnt`, now passes (Slayers 100%,
+  Shit-ake 0%, reallybadteam 0%).
+
 ### 2026-08-14 (9) — Vendor AlaSQL locally (fix SQL engine load failure)
 User hit `SQL engine (AlaSQL) failed to load` — the CDN `<script>` was
 blocked/offline. Fixed by vendoring the library so the SQL Explorer works

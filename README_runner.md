@@ -107,9 +107,11 @@ geotagged points, tables and SQL queries all work without it.
 ## 6. Using the SQL Explorer
 
 1. Open the report → **SQL Explorer** tab.
-2. Build a query by double-clicking datasets/columns (left panel), clicking
+2. (Optional) Pick a starter from the **Example query** dropdown — it loads
+   the SQL into the editor so you can modify it.
+3. Build a query by double-clicking datasets/columns (left panel), clicking
    the command chips, or typing with autocomplete (tables, columns, keywords).
-3. **Run Query** → results table appears below.
+4. **Run Query** → results table appears below.
 4. If the result has `gps_latitude`/`gps_longitude`, **Update Map from Results**
    plots those points; **Reset Map** restores the full view.
 5. **Ask AI**: describe what you want in plain English, **Build Prompt**,
