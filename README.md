@@ -74,8 +74,13 @@ Explorer; both are cached from CDN after first load).
 - Python 3.10+
 - `Pillow` (image/EXIF reading)
 - `pillow-heif` (HEIC/HEIF support — required for the Layer Slayers team)
-- **AlaSQL** is **vendored** at `Working/vendor/alasql.min.js` (no download
-  needed at runtime — the SQL Explorer works fully offline).
+- **AlaSQL** and **Leaflet** are both **vendored** locally (under
+  `Working/vendor/`) — no download needed at runtime. The map still fetches
+  **basemap tiles** from public tile servers (OSM / CARTO / ArcGIS / QLD),
+  so the map view needs network; everything else (EXIF tables, the SQL
+  Explorer, scorecard, draggable panels) works fully offline.
+- Fonts fall back to the **system UI stack** (no external font fetch), so the
+  page makes no third-party requests at load.
 
 ```bash
 pip install Pillow pillow-heif

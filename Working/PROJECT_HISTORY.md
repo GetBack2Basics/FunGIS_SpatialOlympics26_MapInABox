@@ -26,6 +26,28 @@ SpatialOlympics3/
 
 ## Actions taken (newest first)
 
+### 2026-08-14 (13) — Vendor Leaflet + drop font CDN (kill Tracking Prevention warnings)
+User reported Edge console spam on open: "Tracking Prevention blocked access to
+storage" ×12 + an "unsafe attempt to load …Report.html" self-load error.
+
+- **Root cause:** the report pulled Google Fonts + Leaflet from CDNs on load;
+  on a `file://` page Edge's Tracking Prevention blocks storage for those
+  cross-origin origins, which cascaded into the self-load error. The report
+  itself rendered fine — these were security warnings, not a fault.
+- **Fix — make the page self-contained at load:**
+  - Vendored **Leaflet 1.9.4** locally → `Working/vendor/leaflet/`
+    (`leaflet.js`, `leaflet.css`, `images/*.png`). `node --check` on the JS.
+  - Template `<head>` now loads `../vendor/leaflet/leaflet.{js,css}` instead of
+    unpkg; removed the three Google Fonts `<link>`/preconnect tags.
+  - Replaced `'Outfit'` → system-ui stack and `'JetBrains Mono'` → ui-monospace
+    stack across all CSS (the page now looks right with zero network at load).
+  - The **only** remaining external URLs are map **tile** servers
+    (OSM/CARTO/ArcGIS/QLD) — plain image tiles, not classified as trackers, so
+    Tracking Prevention won't block them. The map needs network for tiles by
+    design; everything else (EXIF, SQL Explorer, panels) is fully offline.
+- **Verification:** rebuilt; remaining https URLs = tile servers only (no
+  fonts/leaflet-CDN); `node --check` passes; pytest 9/9 green.
+
 ### 2026-08-14 (12) — Draggable/resizable panel layout + minimized movable legend
 User: elements must move & resize; show map first then tabs; legend minimized
 by default and movable.
