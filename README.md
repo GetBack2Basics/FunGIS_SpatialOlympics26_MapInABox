@@ -111,3 +111,26 @@ python scripts/build_exif_report.py
 ```
 
 See `README_runner.md` for the full command reference.
+
+## Opening the report (avoid the `file://` console warning)
+
+Opening `output/SpatialOlympics3_EXIF_Report.html` by **double-clicking** it
+loads it from a `file://` URL. Edge/Chrome then treat the page as a unique
+security origin and log a benign message:
+
+> Unsafe attempt to load URL file:///…/Report.html from frame with URL
+> file:///…/Report.html. 'file:' URLs are treated as unique security origins.
+
+The report **renders and works fine** — this is only a console notice, not a
+bug. Vendored Leaflet + local fonts mean the page makes no third-party
+requests at load, so the earlier "Tracking Prevention blocked access to
+storage" warnings are gone. To get a completely clean console, **serve the
+report over http://** instead of opening the file directly:
+
+```bash
+cd SpatialOlympics3/Working
+python serve_report.py          # opens http://127.0.0.1:8137/output/...Report.html
+```
+
+Only the map **basemap tiles** need internet (OSM / CARTO / ArcGIS / QLD); the
+EXIF tables, SQL Explorer, scorecard and draggable panels are fully local.

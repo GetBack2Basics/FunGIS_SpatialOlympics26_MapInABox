@@ -26,6 +26,22 @@ SpatialOlympics3/
 
 ## Actions taken (newest first)
 
+### 2026-08-14 (14) — Add `serve_report.py` to bypass the `file://` console notice
+The report still logged a benign Edge "unsafe attempt to load …Report.html
+from frame …Report.html — 'file:' URLs are treated as unique security origins"
+notice when opened via `file://` (double-click). Vendoring Leaflet + dropping
+fonts already removed the 12 "Tracking Prevention blocked access to storage"
+warnings; this one is a `file://` origin quirk, not a page bug (proven: 0
+console errors when served over http://, and the built file contains no
+iframe/object/window.open/self-navigation).
+
+- Added `Working/serve_report.py` — a one-command static server
+  (`http://127.0.0.1:8137/output/SpatialOlympics3_EXIF_Report.html`) that
+  auto-opens the browser and sends `Cache-Control: no-store`. Verified it
+  serves the report (HTTP 200).
+- Documented the cause + the launcher in README "Opening the report"
+  section. Open-via-http gives a fully clean console; only map tiles need net.
+
 ### 2026-08-14 (13) — Vendor Leaflet + drop font CDN (kill Tracking Prevention warnings)
 User reported Edge console spam on open: "Tracking Prevention blocked access to
 storage" ×12 + an "unsafe attempt to load …Report.html" self-load error.
